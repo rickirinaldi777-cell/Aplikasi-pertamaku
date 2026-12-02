@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stok Obat Farmasi</title>
+  <style>
+    :root {
+      --primary: #0d9488;
+      --primary-dark: #0f766e;
+      --secondary: #3b82f6;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
+    header { background: var(--primary); color: white; padding: 16px 20px; position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    header h1 { margin: 0; font-size: 1.25rem; }
+    .container { max-width: 800px; margin: 0 auto; padding: 16px; }
+    .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    h2 { margin-top: 0; font-size: 1.1rem; color: var(--primary-dark); }
+    .alert-box { background: #fef2f2; border-left: 4px solid var(--danger); padding: 12px; border-radius: 8px; margin-bottom: 16px; display: none; }
+    .alert-box h3 { margin: 0 0 6px 0; font-size: 0.95rem; color: var(--danger); }
+    .alert-box ul { margin: 0; padding-left: 20px; font-size: 0.9rem; color: #7f1d1d; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .full { grid-column: 1 / -1; }
+    label { display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px; color: var(--muted); }
+    input, select, button { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.95rem; }
+    button { background: var(--primary); color: white; border: none; font-weight: 600; cursor: pointer; margin-top: 6px; }
+    button:active { opacity: 0.9; }
+    .backup-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .btn-csv { background: #16a34a; margin-top: 0; font-size: 0.85rem; }
+    .btn-json { background: var(--secondary); margin-top: 0; font-size: 0.85rem; }
+    .btn-import { background: #475569; margin-top: 0; font-size: 0.85rem; }
+    .search-bar { margin-bottom: 12px; }
+    .drug-item { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .drug-item.low-stock { border-color: #fca5a5; background: #fffafa; }
+    .drug-info h4 { margin: 0 0 4px 0; font-size: 1rem; }
+    .drug-meta { font-size: 0.8rem; color: var(--muted); }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 0.75rem; font-weight: 600; }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-low { background: #fee2e2; color: #991b1b; }
+    .actions { display: flex; gap: 6px; align-items: center; }
+    .btn-sm { width: 34px; height: 34px; padding: 0; font-size: 1.1rem; margin: 0; }
+    .btn-out { background: var(--warning); }
+    .btn-del { background: var(--danger); font-size: 0.85rem; }
+    @media (max-width: 500px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .backup-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>💊 Manajemen Stok Farmasi</h1>
+</header>
+
+<div class="container">
+  <!-- Peringatan Stok Menipis -->
+  <div id="alertBox" class="alert-box">
+    <h3>⚠️ Peringatan Stok Menipis!</h3>
+    <ul id="alertList"></ul>
+  </div>
+
+  <!-- Cadangkan & Ekspor Data -->
+  <div class="card">
+    <h2>💾 Laporan & Cadangan Data</h2>
+    <div class="backup-grid">
+      <button type="button" class="btn-csv" onclick="exportCSV()">📊 Unduh Excel (CSV)</button>
+      <button type="button" class="btn-json" onclick="exportJSON()">⬇️ Cadangkan (JSON)</button>
+      <button type="button" class="btn-import" onclick="document.getElementById('importFile').click()">⬆️ Pulihkan (JSON)</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
+    </div>
+  </div>
+
+  <!-- Form Tambah Obat -->
+  <div class="card">
+    <h2>+ Tambah Obat Baru</h2>
+    <form id="drugForm" class="form-grid">
+      <div class="full">
+        <label>Nama Obat & Dosis</label>
+        <input type="text" id="name" placeholder="Contoh: Paracetamol 500mg" required>
+      </div>
+      <div>
+        <label>Kategori</label>
+        <select id="category">
+          <option value="Obat Bebas">Obat Bebas</option>
+          <option value="Obat Keras">Obat Keras</option>
+          <option value="Antibiotik">Antibiotik</option>
+          <option value="Alkes">Alkes</option>
+        </select>
+      </div>
+      <div>
+        <label>Tanggal Kedaluwarsa</label>
+        <input type="date" id="expiry" required>
+      </div>
+      <div>
+        <label>Stok Awal</label>
+        <input type="number" id="stock" min="0" value="10" required>
+      </div>
+      <div>
+        <label>Batas Minimum (Peringatan)</label>
+        <input type="number" id="minStock" min="1" value="5" required>
+      </div>
+      <div class="full">
+        <button type="submit">Simpan ke Inventaris</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Daftar Inventaris -->
+  <div class="card">
+    <h2>Daftar Persediaan Obat</h2>
+    <input type="text" id="searchInput" class="search-bar" placeholder="Cari nama atau kategori obat...">
+    <div id="drugList"></div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'farmasi_stok_data_v1';
+  let drugs = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [
+    { id: 1, name: 'Paracetamol 500mg', category: 'Obat Bebas', stock: 25, minStock: 10, expiry: '2027-08-15' },
+    { id: 2, name: 'Amoxicillin 500mg', category: 'Antibiotik', stock: 4, minStock: 8, expiry: '2026-12-20' }
+  ];
+
+  function saveData() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(drugs));
+    render();
+  }
+
+  function render() {
+    const query = document.getElementById('searchInput').value.toLowerCase();
+    const listEl = document.getElementById('drugList');
+    const alertBox = document.getElementById('alertBox');
+    const alertList = document.getElementById('alertList');
+
+    listEl.innerHTML = '';
+    alertList.innerHTML = '';
+    let lowStockCount = 0;
+
+    drugs.forEach(drug => {
+      const isLow = drug.stock <= drug.minStock;
+      if (isLow) {
+        lowStockCount++;
+        const li = document.createElement('li');
+        li.textContent = `${drug.name} (Sisa: ${drug.stock}, Min: ${drug.minStock})`;
+        alertList.appendChild(li);
+      }
+
+      if (!drug.name.toLowerCase().includes(query) && !drug.category.toLowerCase().includes(query)) return;
+
+      const item = document.createElement('div');
+      item.className = `drug-item ${isLow ? 'low-stock' : ''}`;
+      item.innerHTML = `
+        <div class="drug-info">
+          <h4>${drug.name} <span class="badge ${isLow ? 'badge-low' : 'badge-ok'}">${isLow ? 'Stok Menipis' : 'Aman'}</span></h4>
+          <div class="drug-meta">
+            Kategori: ${drug.category} | Exp: ${drug.expiry}<br>
+            <strong>Stok: ${drug.stock}</strong> (Min: ${drug.minStock})
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn-sm btn-out" title="Stok Keluar (-1)" onclick="updateStock(${drug.id}, -1)">-</button>
+          <button class="btn-sm" title="Stok Masuk (+1)" onclick="updateStock(${drug.id}, 1)">+</button>
+          <button class="btn-sm btn-del" title="Hapus" onclick="deleteDrug(${drug.id})">✕</button>
+        </div>
+      `;
+      listEl.appendChild(item);
+    });
+
+    alertBox.style.display = lowStockCount > 0 ? 'block' : 'none';
+    if (listEl.innerHTML === '') {
+      listEl.innerHTML = '<p style="color:#64748b; text-align:center;">Tidak ada data obat.</p>';
+    }
+  }
+
+  document.getElementById('drugForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    drugs.unshift({
+      id: Date.now(),
+      name: document.getElementById('name').value.trim(),
+      category: document.getElementById('category').value,
+      expiry: document.getElementById('expiry').value,
+      stock: parseInt(document.getElementById('stock').value, 10),
+      minStock: parseInt(document.getElementById('minStock').value, 10)
+    });
+    this.reset();
+    saveData();
+  });
+
+  function updateStock(id, change) {
+    const drug = drugs.find(d => d.id === id);
+    if (drug && drug.stock + change >= 0) {
+      drug.stock += change;
+      saveData();
+    }
+  }
+
+  function deleteDrug(id) {
+    if (confirm('Hapus obat ini dari daftar?')) {
+      drugs = drugs.filter(d => d.id !== id);
+      saveData();
+    }
+  }
+
+  // Ekspor ke CSV (Excel)
+  function exportCSV() {
+    if (drugs.length === 0) return alert('Tidak ada data untuk diekspor.');
+    const headers = ['Nama Obat', 'Kategori', 'Stok Saat Ini', 'Batas Minimum', 'Status', 'Tanggal Kedaluwarsa'];
+    const rows = drugs.map(d => [
+      `"${d.name.replace(/"/g, '""')}"`,
+      `"${d.category}"`,
+      d.stock,
+      d.minStock,
+      d.stock <= d.minStock ? 'Stok Menipis' : 'Aman',
+      d.expiry
+    ]);
+    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    downloadFile(csvContent, `laporan-stok-obat-${getToday()}.csv`, 'text/csv;charset=utf-8;');
+  }
+
+  // Cadangkan ke JSON
+  function exportJSON() {
+    const dataStr = JSON.stringify(drugs, null, 2);
+    downloadFile(dataStr, `backup-farmasi-${getToday()}.json`, 'application/json');
+  }
+
+  // Pulihkan dari JSON
+  function importJSON(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const imported = JSON.parse(e.target.result);
+        if (Array.isArray(imported)) {
+          if (confirm('Data saat ini akan digantikan dengan data dari file cadangan. Lanjutkan?')) {
+            drugs = imported;
+            saveData();
+            alert('Data berhasil dipulihkan!');
